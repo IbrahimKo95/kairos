@@ -67,7 +67,7 @@ publicité, un overlay injecté dans le jeu, et des FPS en moins. Kairos part de
   </tr>
   <tr>
     <td align="center"><sub>Sessions de jeu</sub></td>
-    <td align="center"><sub>Réglages : qualité, audio, raccourcis, Windows</sub></td>
+    <td align="center"><sub>Réglages : lancement avec Windows, zone de notification</sub></td>
   </tr>
 </table>
 
@@ -78,6 +78,8 @@ publicité, un overlay injecté dans le jeu, et des FPS en moins. Kairos part de
 2. Lance-le. L'installation se fait pour ton utilisateur, sans droits administrateur.
 3. La présentation du premier lancement règle l'essentiel : qualité, audio, raccourci, lancement
    avec Windows.
+
+<p align="center"><img src="docs/images/onboarding.png" alt="Présentation du premier lancement" width="720"></p>
 
 Pour mettre à jour, lance simplement le nouvel installeur : il ferme Kairos proprement (la partie
 en cours est finalisée) puis remplace les fichiers. Tes clips et réglages sont conservés.
