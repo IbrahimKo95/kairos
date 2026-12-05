@@ -24,7 +24,41 @@ interface MediaTrack {
   enabled: boolean;
   label: string;
 }
-type WithTracks = HTMLVideoElement & { audioTracks?: ArrayLike<MediaTrack> & { length: number } };
+type TrackList = ArrayLike<MediaTrack> & { length: number };
+type WithTracks = HTMLVideoElement & { audioTracks?: TrackList };
+
+/** Écart toléré entre la vidéo et une piste avant de la recaler (secondes). */
+const MAX_DRIFT = 0.08;
+
+/**
+ * Lecteur caché qui ne joue qu'une piste du clip. Un élément média ne joue qu'une piste audio à
+ * la fois : pour entendre le jeu, Discord et le micro ensemble, chaque piste a le sien, calé sur
+ * la vidéo (muette).
+ */
+function voice(src: string, index: number): HTMLAudioElement {
+  const a = new Audio();
+  a.preload = "auto";
+  a.addEventListener("loadedmetadata", () => {
+    const list = (a as HTMLAudioElement & { audioTracks?: TrackList }).audioTracks;
+    if (!list) return;
+    for (let j = 0; j < list.length; j++) list[j].enabled = j === index;
+  });
+  a.src = src;
+  return a;
+}
+
+/** Nom de piste lu dans le fichier, sauf le nom technique par défaut (« SoundHandler »). */
+function named(label: string): string {
+  return /^(sound|audio)\s*handler$/i.test(label.trim()) ? "" : label.trim();
+}
+
+function silence(voices: HTMLAudioElement[]) {
+  for (const a of voices) {
+    a.pause();
+    a.removeAttribute("src");
+    a.load();
+  }
+}
 
 export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () => void }) {
   const { clips, status, notify, renameClip, deleteClip } = useStore();
@@ -41,6 +75,10 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
   const [quality, setQuality] = useState("");
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [tracks, setTracks] = useState<MediaTrack[]>([]);
+  // Une piste = un lecteur caché (vide si le clip n'a qu'une piste : la vidéo la joue).
+  const voices = useRef<HTMLAudioElement[]>([]);
+  const tracksNow = useRef(tracks);
+  tracksNow.current = tracks;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(clip.title);
   const [confirming, setConfirming] = useState(false);
@@ -86,6 +124,48 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
     if (!v) return;
     v.currentTime = Math.max(0, Math.min(seconds, v.duration || seconds));
     setTime(v.currentTime);
+    for (const a of voices.current) a.currentTime = v.currentTime;
+  }, []);
+
+  // Les pistes suivent la vidéo : lecture, pause, et recalage si elles dérivent.
+  const follow = useCallback((play: boolean) => {
+    const v = video.current;
+    if (!v) return;
+    for (const a of voices.current) {
+      if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT) a.currentTime = v.currentTime;
+      if (play) void a.play().catch(() => {});
+      else a.pause();
+    }
+  }, []);
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      const v = video.current;
+      if (!v) return;
+      for (const a of voices.current) {
+        if (Math.abs(a.currentTime - v.currentTime) > MAX_DRIFT) a.currentTime = v.currentTime;
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [playing]);
+  useEffect(() => {
+    const own = voices;
+    return () => {
+      silence(own.current);
+      own.current = [];
+    };
+  }, [clip.id]);
+
+  // Son coupé : la vidéo seule, ou toutes les pistes (chacune garde son interrupteur).
+  const setMute = useCallback((on: boolean) => {
+    const v = video.current;
+    if (!v) return;
+    setMuted(on);
+    if (voices.current.length === 0) {
+      v.muted = on;
+      return;
+    }
+    voices.current.forEach((a, i) => (a.muted = on || !tracksNow.current[i]?.enabled));
   }, []);
 
   const fullscreen = useCallback(async () => {
@@ -134,8 +214,7 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
           void fullscreen();
           break;
         case "m":
-          v.muted = !v.muted;
-          setMuted(v.muted);
+          setMute(!muted);
           break;
         case "Escape":
           if (!document.fullscreenElement) onBack();
@@ -147,7 +226,7 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, confirming, toggle, seek, fullscreen, onBack, wake]);
+  }, [editing, confirming, toggle, seek, fullscreen, onBack, wake, setMute, muted]);
 
   const onMeta = () => {
     const v = video.current;
@@ -155,17 +234,27 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
     if (Number.isFinite(v.duration)) setDuration(v.duration);
     if (v.videoHeight) setQuality(`${v.videoWidth}×${v.videoHeight}`);
     const list = v.audioTracks;
+    // Clip à une piste (ou lecteur sans pistes séparées) : la vidéo joue le son elle-même.
+    if (!list || list.length <= 1) v.muted = muted;
     if (list && list.length > 0) {
       const labels = status?.audio_tracks.length === list.length ? status.audio_tracks : null;
-      setTracks(Array.from({ length: list.length }, (_, i) => ({ enabled: list[i].enabled, label: labels?.[i] || list[i].label || `Piste ${i + 1}` })));
+      // Toutes les pistes s'entendent à l'ouverture.
+      setTracks(Array.from({ length: list.length }, (_, i) => ({ enabled: true, label: labels?.[i] || named(list[i].label) || `Piste ${i + 1}` })));
+      if (list.length > 1 && voices.current.length === 0) {
+        v.muted = true;
+        voices.current = Array.from({ length: list.length }, (_, i) => {
+          const a = voice(v.currentSrc || v.src, i);
+          a.muted = muted;
+          return a;
+        });
+      }
     }
     void v.play().catch(() => {});
   };
 
   const setTrack = (i: number, on: boolean) => {
-    const list = video.current?.audioTracks;
-    if (!list?.[i]) return;
-    list[i].enabled = on;
+    const a = voices.current[i];
+    if (a) a.muted = muted || !on;
     setTracks((t) => t.map((x, j) => (j === i ? { ...x, enabled: on } : x)));
   };
 
@@ -249,12 +338,17 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
               onLoadedMetadata={onMeta}
               onPlay={() => {
                 setPlaying(true);
+                follow(true);
                 wake();
               }}
               onPause={() => {
                 setPlaying(false);
+                follow(false);
                 setIdle(false);
               }}
+              onWaiting={() => follow(false)}
+              onPlaying={() => follow(true)}
+              onSeeked={() => follow(!video.current?.paused)}
               onTimeUpdate={(e) => !playing && setTime(e.currentTarget.currentTime)}
               onClick={toggle}
               onDoubleClick={() => void fullscreen()}
@@ -285,12 +379,7 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
                 type="button"
                 className="ctrl"
                 aria-label={muted ? "Rétablir le son" : "Couper le son"}
-                onClick={() => {
-                  const v = video.current;
-                  if (!v) return;
-                  v.muted = !v.muted;
-                  setMuted(v.muted);
-                }}
+                onClick={() => setMute(!muted)}
               >
                 <IconVolume muted={muted} />
               </button>
@@ -388,7 +477,7 @@ export function PlayerScreen({ clip: opened, onBack }: { clip: Clip; onBack: () 
               </>
             ) : (
               <p className="hint">
-                {tracks.length === 1 ? "Une seule piste audio dans ce clip." : "Les pistes séparées (jeu, Discord, micro) sont dans le fichier ; ce lecteur joue la première."}
+                {tracks.length === 1 ? "Une seule piste audio dans ce clip." : "Pistes séparées indisponibles : le lecteur joue la première."}
               </p>
             )}
           </section>
