@@ -1,0 +1,99 @@
+# À chaque merge sur main : tests du moteur, build de l'installeur Windows, puis publication.
+# - Nouvelle version (champ "version" de kairos-ui/src-tauri/tauri.conf.json) : une release
+#   GitHub v<version> est créée avec l'installeur.
+# - Version déjà publiée : l'installeur reste disponible dans les artefacts du run, et un
+#   avertissement rappelle de monter la version.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  installeur:
+    name: Installeur Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            kairos-engine -> target
+            kairos-ui/src-tauri -> target
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kairos-ui/package-lock.json
+
+      - name: Moteur — tests
+        working-directory: kairos-engine
+        run: cargo test --workspace
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content kairos-ui/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Kairos $v"
+
+      - name: Dépendances de l'interface
+        working-directory: kairos-ui
+        run: npm ci
+
+      # beforeBuildCommand (npm run build) compile aussi le moteur et l'embarque.
+      - name: Build de l'installeur
+        working-directory: kairos-ui
+        run: npx tauri build --bundles nsis
+
+      - name: Récupérer l'installeur
+        id: setup
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem kairos-ui/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $exe) { throw "installeur introuvable" }
+          $name = "Kairos_${{ steps.version.outputs.version }}_x64-setup.exe"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $exe.FullName "out/$name"
+          "path=out/$name" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.setup.outputs.name }}
+          path: ${{ steps.setup.outputs.path }}
+          if-no-files-found: error
+
+      - name: Release GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v${{ steps.version.outputs.version }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::warning title=Version déjà publiée::$tag existe déjà. Monte la version dans kairos-ui/src-tauri/tauri.conf.json (et package.json, Cargo.toml) pour publier une nouvelle release. L'installeur de ce build est dans les artefacts du run."
+            "La release **$tag** existe déjà : installeur disponible dans les artefacts de ce run." >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          gh release create $tag "${{ steps.setup.outputs.path }}" `
+            --target $env:GITHUB_SHA `
+            --title "Kairos ${{ steps.version.outputs.version }}" `
+            --generate-notes
+          "Release **$tag** publiée avec l'installeur." >> $env:GITHUB_STEP_SUMMARY

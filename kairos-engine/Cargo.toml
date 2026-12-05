@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.1.1"
+edition = "2021"
+license = "UNLICENSED"
+rust-version = "1.89"
+
+[workspace.dependencies]
+kairos-domain = { path = "crates/kairos-domain" }
+kairos-application = { path = "crates/kairos-application" }
+kairos-infrastructure = { path = "crates/kairos-infrastructure" }
+kairos-ipc = { path = "crates/kairos-ipc" }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+mp4 = "0.14"
+toml = "0.9"
+anyhow = "1"
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"

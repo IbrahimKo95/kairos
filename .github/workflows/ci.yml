@@ -1,0 +1,69 @@
+# Vérifications sur chaque branche de fonctionnalité et chaque pull request vers main :
+# formatage, clippy et tests du moteur, puis typage et compilation de l'interface.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verifier:
+    name: Moteur et interface
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            kairos-engine -> target
+            kairos-ui/src-tauri -> target
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kairos-ui/package-lock.json
+
+      - name: Moteur — formatage
+        working-directory: kairos-engine
+        run: cargo fmt --all --check
+
+      - name: Moteur — clippy
+        working-directory: kairos-engine
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Moteur — tests
+        working-directory: kairos-engine
+        run: cargo test --workspace
+
+      - name: Interface — dépendances
+        working-directory: kairos-ui
+        run: npm ci
+
+      # Compile le moteur en release et le place dans src-tauri/binaries, puis typage et Vite.
+      - name: Interface — build web
+        working-directory: kairos-ui
+        run: npm run build
+
+      - name: Interface — formatage Rust
+        working-directory: kairos-ui/src-tauri
+        run: cargo fmt --check
+
+      - name: Interface — clippy
+        working-directory: kairos-ui/src-tauri
+        run: cargo clippy --all-targets -- -D warnings

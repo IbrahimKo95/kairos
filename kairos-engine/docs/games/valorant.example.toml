@@ -1,0 +1,33 @@
+# Exemple de module de jeu pour la détection à l'image.
+# Les coordonnées et modèles ci-dessous sont des EXEMPLES : à calibrer sur de vraies captures
+# (1920x1080, jeu en français), puis à dupliquer par résolution si besoin.
+
+game = "valorant"
+
+# Zones à analyser, en fractions de l'écran : [x, y, largeur, hauteur].
+[[regions]]
+name = "kill_banner"        # bandeau de kill en bas au centre
+rect = [0.42, 0.72, 0.16, 0.12]
+
+[[regions]]
+name = "round_result"       # « ROUND GAGNÉ » / « ROUND PERDU »
+rect = [0.30, 0.20, 0.40, 0.12]
+
+# Un détecteur n'émet qu'au moment où le modèle apparaît (front montant).
+[[detectors]]
+region = "kill_banner"
+template = "valorant/kill_banner.pgm"   # image PGM binaire (P5), niveaux de gris
+threshold = 0.82
+emits = "kill"
+
+[[detectors]]
+region = "round_result"
+template = "valorant/round_won.pgm"
+threshold = 0.85
+emits = "round_won"
+
+[[detectors]]
+region = "round_result"
+template = "valorant/round_lost.pgm"
+threshold = 0.85
+emits = "round_lost"

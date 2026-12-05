@@ -1,0 +1,13 @@
+[package]
+name = "kairos-domain"
+description = "Kairos — entités et règles métier. Aucune dépendance technique (pas d'OS, pas d'I/O, pas de framework)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

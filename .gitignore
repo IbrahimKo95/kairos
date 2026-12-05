@@ -1,0 +1,21 @@
+# Archives et sorties de build
+*.zip
+target/
+node_modules/
+dist/
+kairos-ui/src-tauri/gen/
+kairos-ui/src-tauri/binaries/
+
+# Médias produits pendant les tests
+*.mp4
+*.mp4.part
+*.h264
+*.aac
+
+# Éditeurs et système
+.vscode/
+.idea/
+*.log
+Thumbs.db
+desktop.ini
+.claude/
