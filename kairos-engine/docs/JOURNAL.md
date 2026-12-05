@@ -426,3 +426,23 @@ réactiver Discord coupait le micro), et seule la première était active à l'o
   écart < 0,06 s ; interrupteurs, coupure, pause, recherche ; retour au son de la vidéo sur un
   clip à une piste.
 - Non vérifié à l'oreille : l'état des lecteurs a été lu par les DevTools, pas écouté.
+
+## 2026-12-05 — Version 1.1.4 : l'installateur arrête vraiment le moteur
+
+Constaté en installant la 1.1.3 par-dessus la 1.1.1 : « erreur lors de l'ouverture du fichier en
+écriture » sur `kairosd.exe`. Le crochet tournait, mais ne voyait pas le moteur.
+
+Cause : l'installateur NSIS est un programme 32 bits, donc `powershell.exe` était le PowerShell
+32 bits (`SysWOW64`). Là, `Get-Process` ne donne pas le chemin d'un processus 64 bits : le
+script ne reconnaissait ni le moteur ni l'interface et s'arrêtait sans rien faire (l'interface
+était fermée par le modèle de Tauri). Le test de la 1.1.1 lançait le script en 64 bits.
+
+- `stop-kairos.ps1` lit les chemins par CIM (`Win32_Process.ExecutablePath`), qui marche en 32 et
+  64 bits, et attend que le moteur ait disparu avant de rendre la main.
+- `hooks.nsh` lance le PowerShell 64 bits (`$WINDIR\Sysnative\…`) quand il existe, et rend
+  `$0` et `$1` comme il les a trouvés.
+- Vérifié en 32 bits sur une fausse installation : arrêt propre par le canal (3,8 s), vrai
+  `hooks.nsh` compilé par `makensis` dans un mini-installateur 32 bits (2,3 s, registres
+  intacts), arrêt forcé quand le canal ne répond pas (5,2 s).
+- Non vérifié : l'installateur complet sur l'installation réelle (la prochaine mise à jour).
+  La mise à jour vers la 1.1.4 utilise déjà le nouveau crochet (il vient de l'installateur lancé).
