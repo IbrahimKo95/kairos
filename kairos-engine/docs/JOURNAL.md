@@ -409,3 +409,20 @@ session, déjà en cours d'enregistrement. La deuxième partie, sans Riot Client
   jeu est un jeu ; lanceur, salon, patcheur et le reste ne le sont pas.
 - Tests ajoutés (Riot Client rangé dans LoL ou à part, salon, autre exécutable de Valorant).
 - Non vérifié : une vraie partie avec la 1.1.2.
+
+## 2026-12-05 — Version 1.1.3 : toutes les pistes audio s'entendent ensemble dans le lecteur
+
+Constaté : dans le lecteur, une seule piste jouait à la fois (activer le micro coupait Discord,
+réactiver Discord coupait le micro), et seule la première était active à l'ouverture. Cause : un
+élément `<video>` de Chromium/WebView2 ne joue qu'une piste audio (`audioTracks`) à la fois.
+
+- `kairos-ui/src/screens/Player.tsx` : un clip à plusieurs pistes a un lecteur audio caché par
+  piste (chacun n'active que la sienne), calé sur la vidéo devenue muette : lecture, pause,
+  attente de chargement, recherche, et recalage toutes les 500 ms au-delà de 80 ms d'écart.
+- Toutes les pistes sont actives à l'ouverture ; chaque interrupteur ne coupe que la sienne ; le
+  bouton son coupe tout en gardant les choix. Clip à une piste : la vidéo joue le son seule.
+- Libellé technique « SoundHandler » remplacé par « Piste n » quand le nom manque.
+- Vérifié dans la WebView2 (clip de test à 3 pistes) : 3 lecteurs en lecture, une piste chacun,
+  écart < 0,06 s ; interrupteurs, coupure, pause, recherche ; retour au son de la vidéo sur un
+  clip à une piste.
+- Non vérifié à l'oreille : l'état des lecteurs a été lu par les DevTools, pas écouté.
