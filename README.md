@@ -97,16 +97,16 @@ Kairos est fait de deux programmes qui se parlent par un canal local :
 
 ```mermaid
 flowchart LR
-    subgraph UI["kairos-ui (Tauri 2 + React)"]
-        R[Écrans React] <--> T[Pont Rust]
+    subgraph UI["kairos-ui · Tauri 2 + React"]
+        R["Écrans React"] <--> T["Pont Rust"]
     end
-    subgraph Engine["kairosd (Rust)"]
-        C[Capture écran + audio] --> E[Encodeur GPU]
-        E --> B[(Replay buffer<br>paquets compressés)]
-        B --> M[Écriture MP4<br>sans réencodage]
-        M --> S[(SQLite<br>clips, sessions)]
+    subgraph ENGINE["kairosd · Rust"]
+        C["Capture écran + audio"] --> E["Encodeur GPU"]
+        E --> B[("Replay buffer : paquets compressés")]
+        B --> M["Écriture MP4 sans réencodage"]
+        M --> S[("SQLite : clips, sessions")]
     end
-    T <-- "JSON sur \\.\pipe\kairos" --> Engine
+    T <-->|"JSON sur un named pipe local"| ENGINE
 ```
 
 - **[`kairos-engine/`](kairos-engine)** : le moteur `kairosd`, en Rust, découpé en
