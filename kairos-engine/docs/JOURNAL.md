@@ -394,3 +394,18 @@ du fichier en écriture ») : le moteur tourne même fenêtre fermée.
 - La page « Déjà installé » (désinstaller avant d'installer ou non) vient du modèle de Tauri et
   reste affichée pour une installation manuelle ; les deux choix gardent clips et réglages
   (`Videos\Kairos`, `%APPDATA%\Kairos`).
+
+## 2026-12-05 — Version 1.1.2 : la partie de LoL commence avec la partie, pas avec le Riot Client
+
+Constaté en vraie partie : la première « Partie complète » a commencé au lancement de LoL, pas
+au début de la partie. Le Riot Client (`Riot Client.exe`) était installé sous
+`Riot Games\League of Legends\Riot Client\…` : son dossier de bibliothèque le faisait reconnaître
+comme `league_of_legends`. La partie (`League of Legends.exe`) arrivait ensuite sur la même
+session, déjà en cours d'enregistrement. La deuxième partie, sans Riot Client au premier plan,
+était correcte.
+
+- `Riot Client.exe` rejoint les programmes qui ne sont jamais des jeux.
+- Règle générale : dans le dossier d'un jeu intégré (LoL, Valorant, CS2), seul l'exécutable du
+  jeu est un jeu ; lanceur, salon, patcheur et le reste ne le sont pas.
+- Tests ajoutés (Riot Client rangé dans LoL ou à part, salon, autre exécutable de Valorant).
+- Non vérifié : une vraie partie avec la 1.1.2.
