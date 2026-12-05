@@ -80,6 +80,7 @@ const NEVER_GAMES: &[&str] = &[
     "steam.exe",
     "steamwebhelper.exe",
     "epicgameslauncher.exe",
+    "riot client.exe",
     "riotclientservices.exe",
     "riotclientux.exe",
     "riotclientuxrender.exe",
@@ -168,7 +169,18 @@ pub fn looks_like_game(fg: &Foreground) -> bool {
     if NEVER_GAMES.contains(&exe.as_str()) {
         return false;
     }
+    // Dans le dossier d'un jeu intégré, seul son exécutable est le jeu : le reste est son
+    // lanceur, son salon ou son patcheur (Riot Client rangé sous `League of Legends\`…).
+    if library_folder(&fg.exe_path).is_some_and(|folder| integrated_id(&folder)) {
+        return false;
+    }
     fg.fullscreen || (library_folder(&fg.exe_path).is_some() && fg.coverage >= 0.6)
+}
+
+/// Le dossier de bibliothèque est celui d'un jeu intégré (`League of Legends`, `VALORANT`).
+fn integrated_id(folder: &str) -> bool {
+    let id = GameId::new(folder);
+    INTEGRATED.iter().any(|(_, known, _)| id.as_str() == *known)
 }
 
 /// Nom du dossier du jeu dans une bibliothèque (`…\steamapps\common\Elden Ring\…`).
@@ -262,6 +274,26 @@ mod tests {
         // Un lanceur installé dans la bibliothèque n'est pas un jeu.
         let epic = r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe";
         assert!(!looks_like_game(&fg(epic, true, 1.0)));
+        // Le Riot Client, même rangé dans le dossier de League of Legends, n'est pas la partie.
+        let riot =
+            r"D:\Riot Games\League of Legends\Riot Client\RiotClientElectron\Riot Client.exe";
+        assert!(!looks_like_game(&fg(riot, true, 1.0)));
+        assert!(!looks_like_game(&fg(
+            r"C:\Riot Games\Riot Client\RiotClientElectron\Riot Client.exe",
+            true,
+            1.0
+        )));
+        // Ni le salon, ni un autre programme du dossier d'un jeu intégré.
+        assert!(!looks_like_game(&fg(
+            r"C:\Riot Games\League of Legends\LeagueClientUx.exe",
+            true,
+            1.0
+        )));
+        assert!(!looks_like_game(&fg(
+            r"C:\Riot Games\VALORANT\live\VALORANT.exe",
+            true,
+            1.0
+        )));
         // Jeu intégré : reconnu même fenêtré.
         assert!(looks_like_game(&fg(
             r"C:\Riot Games\League of Legends\Game\League of Legends.exe",

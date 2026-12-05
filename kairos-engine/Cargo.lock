@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "kairos-application"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "kairos-domain",
  "thiserror 2.0.21",
@@ -296,14 +296,14 @@ dependencies = [
 
 [[package]]
 name = "kairos-domain"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "kairos-infrastructure"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "bytes",
  "chrono",
@@ -324,7 +324,7 @@ dependencies = [
 
 [[package]]
 name = "kairos-ipc"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "kairos-application",
  "kairos-domain",
@@ -338,7 +338,7 @@ dependencies = [
 
 [[package]]
 name = "kairosd"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "anyhow",
  "kairos-application",
